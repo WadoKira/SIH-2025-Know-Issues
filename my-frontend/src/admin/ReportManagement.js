@@ -1,97 +1,48 @@
 import React, { useState, useEffect } from 'react';
 import '../styles/Adminglobal.css';
-import pothole1 from './images/pothole1.jpg';
-import pothole4 from './images/pothole4.jpg';
-import crack11 from './images/crack11.jpg';
-import niceroad7 from './images/niceroad7.jpeg';
-import download from './images/download.jpg';
+import { getDepartmentByCategory, generateShortId } from './utils/departmentUtils';
 
 const ReportManagement = () => {
-  // Mock data for reports
-  const [reports, setReports] = useState([
-    { 
-      id: 'REP-2025-1089', 
-      type: 'Pothole', 
-      location: '24 Park Avenue', 
-      severity: 'High', 
-      status: 'Pending', 
-      reportedAt: '2025-04-13T09:45:00',
-      reportedBy: 'Rajesh Kumar',
-      assignedTo: null,
-      images: [pothole1],
-      description: 'Large pothole approximately 30cm wide and 10cm deep. Causing traffic to swerve dangerously.',
-      aiVerified: true,
-      aiSeverity: 'High',
-      upvotes: 12,
-      coordinates: { lat: 28.6139, lng: 77.2090 } // Delhi coordinates
-    },
-    { 
-      id: 'REP-2025-1088', 
-      type: 'Broken Pavement', 
-      location: 'Gandhi Road', 
-      severity: 'Medium', 
-      status: 'In Progress', 
-      reportedAt: '2025-04-13T08:30:00',
-      reportedBy: 'Priya Sharma',
-      assignedTo: 'Roads & Infrastructure',
-      images: [crack11],
-      description: 'Broken pavement creating trip hazard for pedestrians, especially elderly residents.',
-      aiVerified: true,
-      aiSeverity: 'Medium',
-      upvotes: 8,
-      coordinates: { lat: 28.6129, lng: 77.2295 } // Nearby Delhi coordinates
-    },
-    { 
-      id: 'REP-2025-1087', 
-      type: 'Road Damage', 
-      location: 'Nehru Street', 
-      severity: 'Low', 
-      status: 'Resolved', 
-      reportedAt: '2025-04-12T16:20:00',
-      reportedBy: 'Amit Patel',
-      assignedTo: 'Public Works',
-      images: [niceroad7],
-      description: 'Minor cracks in the road surface. Not urgent but could worsen with monsoon rains.',
-      aiVerified: true,
-      aiSeverity: 'Low',
-      upvotes: 3,
-      resolvedAt: '2025-04-13T10:15:00',
-      resolutionNotes: 'Applied quick-set asphalt to prevent water ingress and further damage.',
-      coordinates: { lat: 28.6219, lng: 77.2190 } // Nearby Delhi coordinates
-    },
-    { 
-      id: 'REP-2025-1086', 
-      type: 'Pothole', 
-      location: 'MG Road', 
-      severity: 'High', 
-      status: 'In Progress', 
-      reportedAt: '2025-04-12T14:15:00',
-      reportedBy: 'Sanjay Verma',
-      assignedTo: 'Roads & Infrastructure',
-      images: [pothole4],
-      description: 'Deep pothole near busy intersection causing vehicles to brake suddenly. Multiple near-misses observed.',
-      aiVerified: true,
-      aiSeverity: 'High',
-      upvotes: 24,
-      coordinates: { lat: 28.6309, lng: 77.2190 } // Nearby Delhi coordinates
-    },
-    { 
-      id: 'REP-2025-1085', 
-      type: 'Crack in road', 
-      location: 'Indira Nagar', 
-      severity: 'Medium', 
-      status: 'Assigned', 
-      reportedAt: '2025-04-12T11:30:00',
-      reportedBy: 'Neha Gupta',
-      assignedTo: 'Municipal Services',
-      images: [download],
-      description: 'Too many cracks in the road leading to vehicles slipping and close calls during monsoons.',
-      aiVerified: false,
-      aiSeverity: null,
-      upvotes: 7,
-      coordinates: { lat: 28.6100, lng: 77.2300 } // Nearby Delhi coordinates
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchReports();
+  }, []);
+
+  const fetchReports = async () => {
+    try {
+      const response = await fetch('http://localhost:3013/api/issue/');
+      if (response.ok) {
+        const data = await response.json();
+        const issuesData = data.response || data.issues || data.data || data;
+        const formattedReports = Array.isArray(issuesData) ? issuesData.map(issue => ({
+          id: generateShortId(issue._id),
+          mongoId: issue._id,
+          type: issue.category,
+          location: issue.address,
+          severity: issue.priority,
+          status: issue.status,
+          reportedAt: issue.createdAt,
+          reportedBy: 'User',
+          assignedTo: getDepartmentByCategory(issue.category),
+          images: issue.imageBinary ? [issue.imageBinary] : [],
+          description: issue.description,
+          aiVerified: false,
+          aiSeverity: null,
+          upvotes: issue.upvotes || 0,
+          coordinates: { lat: issue.latitude, lng: issue.longitude },
+          audioText: issue.audioText,
+          imageFileName: issue.imageFileName
+        })) : [];
+        setReports(formattedReports);
+      }
+    } catch (error) {
+      console.error('Error fetching reports:', error);
+    } finally {
+      setLoading(false);
     }
-  ]);
+  };
 
   const [filter, setFilter] = useState({
     severity: '',
@@ -384,9 +335,14 @@ const ReportManagement = () => {
     }
   }, [selectedReport]);
 
+  if (loading) {
+    return <div className="report-management-container"><div className="p-4">Loading reports...</div></div>;
+  }
+
   return (
     <div className="report-management-container">
       <h1 className="report-management-title">Report Management</h1>
+      <p className="report-count">Managing {reports.length} reported issues</p>
       
       <div className="report-management-actions">
         <div className="search-filter-container">
@@ -608,8 +564,10 @@ const ReportManagement = () => {
                         className="assign-select"
                       >
                         <option value="">Unassigned</option>
-                        <option value="Roads & Infrastructure">Roads & Infrastructure</option>
-                        <option value="Public Works">Public Works</option>
+                        <option value="Road Construction">Road Construction</option>
+                        <option value="Energy Department">Energy Department</option>
+                        <option value="Urban Development">Urban Development</option>
+                        <option value="Water Sanitation">Water Sanitation</option>
                         <option value="Municipal Services">Municipal Services</option>
                       </select>
                     </div>

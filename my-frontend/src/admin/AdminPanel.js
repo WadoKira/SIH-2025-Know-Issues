@@ -5,6 +5,7 @@ import ReportManagement from './ReportManagement';
 import AlertsNotifications from './AlertsNotifications';
 import DataVisualization from './DataVisualization';
 import AuditLogs from './AuditLogs';
+import IssuesList from './IssuesList';
 import '../styles/Adminglobal.css';
 import ThemeToggle from '../components/ThemeToggle';
 import { ThemeProvider } from '../components/themecontext';
@@ -20,6 +21,8 @@ const AdminPanel = () => {
         return <UserManagement />;
       case 'reports':
         return <ReportManagement />;
+      case 'issues':
+        return <IssuesList />;
       case 'alerts':
         return <AlertsNotifications />;
       case 'visualization':
@@ -51,6 +54,12 @@ const AdminPanel = () => {
             onClick={() => setActiveSection('reports')}
           >
             Report Management
+          </button>
+          <button 
+            className={`nav-item ${activeSection === 'issues' ? 'active' : ''}`}
+            onClick={() => setActiveSection('issues')}
+          >
+            Issues List
           </button>
           <button 
             className={`nav-item ${activeSection === 'users' ? 'active' : ''}`}

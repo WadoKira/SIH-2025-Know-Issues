@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GoogleMap, useLoadScript, Marker } from '@react-google-maps/api';
+import ImageUploadPreview from './imageupload';
 
 /**
  * MapPreview Component
@@ -25,11 +26,25 @@ const MapPreview = () => {
   const [selectedIssue, setSelectedIssue] = useState(null);
   
   /**
-   * State: imageFiles
+   * State: Form data matching MongoDB structure
    * ---------------------------------------------------------------------
-   * Tracks uploaded image files.
+   * Form state matching Flutter app structure.
    **/
-  const [imageFiles, setImageFiles] = useState([]);
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    category: 'other',
+    priority: 'medium',
+    latitude: 0,
+    longitude: 0,
+    address: '',
+    audioText: '',
+    reportedBy: '507f1f77bcf86cd799439011'
+  });
+  
+  const [selectedImages, setSelectedImages] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [currentAddress, setCurrentAddress] = useState('Detecting location...');
   
   /**
    * Google Maps API Integration
@@ -73,13 +88,148 @@ const MapPreview = () => {
   };
 
   /**
-   * Handler: handleImageChange
-   * ---------------------------------------------------------------------
-   * Handles image file uploads.
+   * Issue categories and priorities matching Flutter app
    **/
-  const handleImageChange = (e) => {
-    if (e.target.files) {
-      setImageFiles(Array.from(e.target.files));
+  const categories = [
+    { value: 'pothole', label: 'Pothole' },
+    { value: 'streetlight', label: 'Street Light' },
+    { value: 'garbage', label: 'Garbage' },
+    { value: 'waterSupply', label: 'Water Supply' },
+    { value: 'drainage', label: 'Drainage' },
+    { value: 'roadDamage', label: 'Road Damage' },
+    { value: 'publicToilet', label: 'Public Toilet' },
+    { value: 'parkMaintenance', label: 'Park Maintenance' },
+    { value: 'other', label: 'Other' }
+  ];
+
+  const priorities = [
+    { value: 'low', label: 'Low', color: '#4CAF50' },
+    { value: 'medium', label: 'Medium', color: '#FF9800' },
+    { value: 'high', label: 'High', color: '#F44336' },
+    { value: 'critical', label: 'Critical', color: '#B71C1C' }
+  ];
+
+  const statuses = [
+    { value: 'submitted', label: 'Submitted' },
+    { value: 'acknowledged', label: 'Acknowledged' },
+    { value: 'inProgress', label: 'In Progress' },
+    { value: 'resolved', label: 'Resolved' },
+    { value: 'rejected', label: 'Rejected' }
+  ];
+
+  useEffect(() => {
+    getCurrentLocation();
+  }, []);
+
+  const getCurrentLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          setFormData(prev => ({
+            ...prev,
+            latitude,
+            longitude
+          }));
+          getAddressFromCoordinates(latitude, longitude);
+        },
+        (error) => {
+          console.error('Error getting location:', error);
+          setCurrentAddress('Location access denied');
+        }
+      );
+    }
+  };
+
+  const getAddressFromCoordinates = async (lat, lng) => {
+    try {
+      const address = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      setCurrentAddress(address);
+      setFormData(prev => ({
+        ...prev,
+        address
+      }));
+    } catch (error) {
+      console.error('Error getting address:', error);
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleImageSelected = (file) => {
+    if (file) {
+      setSelectedImages(prev => [...prev, file]);
+    }
+  };
+
+  const submitReport = async () => {
+    if (!formData.title.trim() || !formData.description.trim() || !formData.address.trim()) {
+      alert('Please fill in all required fields (Title, Description, and Location)');
+      return;
+    }
+    
+    if (formData.latitude === 0 || formData.longitude === 0) {
+      alert('Please allow location access or refresh location');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // Create FormData for multipart upload
+      const submitData = new FormData();
+      
+      // Add form fields
+      submitData.append('title', formData.title);
+      submitData.append('description', formData.description);
+      submitData.append('category', formData.category);
+      submitData.append('priority', formData.priority);
+      submitData.append('latitude', formData.latitude);
+      submitData.append('longitude', formData.longitude);
+      submitData.append('address', formData.address);
+      submitData.append('audioText', formData.audioText);
+      submitData.append('reportedBy', formData.reportedBy);
+      
+      // Add images
+      selectedImages.forEach((image, index) => {
+        submitData.append('images', image);
+      });
+
+      const response = await fetch('http://localhost:3013/api/issue/store', {
+        method: 'POST',
+        body: submitData, // No Content-Type header for FormData
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        alert('Issue reported successfully!');
+        setFormData({
+          title: '',
+          description: '',
+          category: 'other',
+          priority: 'medium',
+          latitude: formData.latitude,
+          longitude: formData.longitude,
+          address: formData.address,
+          audioText: '',
+          reportedBy: '507f1f77bcf86cd799439011'
+        });
+        setSelectedImages([]);
+      } else {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to submit report');
+      }
+    } catch (error) {
+      console.error('Error submitting report:', error);
+      alert(`Failed to report issue: ${error.message}`);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -180,33 +330,132 @@ const MapPreview = () => {
                  **/
                 <div className="citizen-controls">
                   <div className="form-group">
-                    <label>Issue Type</label>
-                    <select>
-                      <option>Pothole</option>
-                      <option>Broken Pavement</option>
-                      <option>Road Damage</option>
-                      <option>Other</option>
-                    </select>
-                  </div>
-                  
-                  <div className="form-group">
-                    <label>Upload Photo</label>
+                    <label>Issue Title</label>
                     <input
-                      type="file"
-                      accept="image/*"
-                      multiple
+                      type="text"
+                      name="title"
+                      value={formData.title}
+                      onChange={handleInputChange}
+                      placeholder="Brief description of the issue"
                       required
-                      className="btn-outline"
-                      onChange={handleImageChange}
                     />
                   </div>
                   
                   <div className="form-group">
-                    <label>Description</label>
-                    <textarea placeholder="Describe the issue..."></textarea>
+                    <label>Category</label>
+                    <select
+                      name="category"
+                      value={formData.category}
+                      onChange={handleInputChange}
+                    >
+                      {categories.map(cat => (
+                        <option key={cat.value} value={cat.value}>
+                          {cat.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   
-                  <button className="btn-primary">Submit Report</button>
+                  <div className="form-group">
+                    <label>Priority</label>
+                    <select
+                      name="priority"
+                      value={formData.priority}
+                      onChange={handleInputChange}
+                    >
+                      {priorities.map(priority => (
+                        <option key={priority.value} value={priority.value}>
+                          {priority.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  
+                  <div className="form-group">
+                    <label>Description</label>
+                    <textarea
+                      name="description"
+                      value={formData.description}
+                      onChange={handleInputChange}
+                      placeholder="Provide detailed information about the issue"
+                      rows="3"
+                      required
+                    />
+                  </div>
+                  
+                  <div className="form-group">
+                    <label>Audio Notes (Optional)</label>
+                    <textarea
+                      name="audioText"
+                      value={formData.audioText}
+                      onChange={handleInputChange}
+                      placeholder="Additional voice notes or comments"
+                      rows="2"
+                    />
+                  </div>
+                  
+                  <div className="form-group">
+                    <label>Upload Photos ({selectedImages.length})</label>
+                    <ImageUploadPreview onImageSelected={handleImageSelected} />
+                    {selectedImages.length > 0 && (
+                      <div className="selected-images" style={{marginTop: '10px'}}>
+                        {selectedImages.map((image, index) => (
+                          <div key={index} style={{display: 'inline-block', margin: '5px', position: 'relative'}}>
+                            <img 
+                              src={URL.createObjectURL(image)} 
+                              alt={`Selected ${index + 1}`}
+                              style={{width: '60px', height: '60px', objectFit: 'cover', borderRadius: '4px'}}
+                            />
+                            <button 
+                              type="button"
+                              onClick={() => setSelectedImages(prev => prev.filter((_, i) => i !== index))}
+                              style={{
+                                position: 'absolute',
+                                top: '-5px',
+                                right: '-5px',
+                                background: 'red',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '50%',
+                                width: '20px',
+                                height: '20px',
+                                fontSize: '12px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="form-group">
+                    <label>Location *</label>
+                    <p style={{fontSize: '12px', color: '#666', marginBottom: '5px'}}>
+                      {currentAddress}
+                    </p>
+                    <p style={{fontSize: '10px', color: '#999', marginBottom: '5px'}}>
+                      Coordinates: {formData.latitude.toFixed(6)}, {formData.longitude.toFixed(6)}
+                    </p>
+                    <button 
+                      type="button" 
+                      className="btn-outline"
+                      onClick={getCurrentLocation}
+                      style={{fontSize: '12px', padding: '4px 8px'}}
+                    >
+                      Refresh Location
+                    </button>
+                  </div>
+                  
+                  <button 
+                    className="btn-primary"
+                    onClick={submitReport}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? 'Submitting...' : 'Submit Report'}
+                  </button>
                 </div>
               ) : (
                 /**

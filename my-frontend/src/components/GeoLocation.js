@@ -235,8 +235,12 @@ const MapPreviewWithGeolocation = () => {
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [formValues, setFormValues] = useState({
-    issue_type: 'Pothole',
-    details: '',
+    title: '',
+    description: '',
+    category: 'pothole',
+    priority: 'medium',
+    audioText: '',
+    reportedBy: '507f1f77bcf86cd799439011'
   });
   const [selectedFile, setSelectedFile] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -370,6 +374,46 @@ const MapPreviewWithGeolocation = () => {
     });
   };
   
+  // Convert image to base64 string (much smaller than binary array)
+  const convertImageToBinary = (file) => {
+    return new Promise((resolve, reject) => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      
+      img.onload = () => {
+        // Very small dimensions to keep payload tiny
+        const maxWidth = 150;
+        const maxHeight = 150;
+        let { width, height } = img;
+        
+        // Calculate new dimensions
+        if (width > height) {
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = (width * maxHeight) / height;
+            height = maxHeight;
+          }
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        
+        // Draw and compress heavily
+        ctx.drawImage(img, 0, 0, width, height);
+        const base64 = canvas.toDataURL('image/jpeg', 0.3); // Very low quality
+        resolve(base64);
+      };
+      
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+  };
+  
   const handleSubmit = async (e) => {
     e.preventDefault();
   /*for debug*/
@@ -389,62 +433,68 @@ const MapPreviewWithGeolocation = () => {
     setIsSubmitting(true);
     
     try {
-      // Create form data object
-      const formData = new FormData();
-      formData.append('issue_type', formValues.issue_type);
-      formData.append('details', formValues.details);
-      formData.append('latitude', selectedLocation.lat);
-      formData.append('longitude', selectedLocation.lng);
-      formData.append('image', selectedFile);
-      
+      // Convert image to binary array if selected
+      let imageBinary = null;
       if (selectedFile) {
-        formData.append('image', selectedFile);
+        imageBinary = await convertImageToBinary(selectedFile);
       }
       
-      // Get the authentication token from localStorage
-      const token = localStorage.getItem('token');
+      // Create JSON payload with base64 image
+      const payload = {
+        title: formValues.title,
+        description: formValues.description,
+        category: formValues.category,
+        priority: formValues.priority,
+        latitude: selectedLocation.lat,
+        longitude: selectedLocation.lng,
+        address: `${selectedLocation.lat.toFixed(4)}, ${selectedLocation.lng.toFixed(4)}`,
+        audioText: formValues.audioText,
+        reportedBy: formValues.reportedBy,
+        imageBinary: imageBinary,
+        imageFileName: selectedFile ? selectedFile.name : null
+      };
       
-      if (!token) {
-        setAlertState({
-          isOpen: true,
-          message: 'You must be logged in to submit a complaint',
-          type: 'error'
-        });
-        setIsSubmitting(false);
-        return;
-      }
+      // Debug: Log what we're sending
+      console.log('Sending data to backend:', {
+        ...payload,
+        imageBinary: imageBinary ? `Base64 string (${imageBinary.length} chars)` : null
+      });
       
       // Make the API request
-      const response = await fetch('http://localhost:8000/api/complaints', {
+      const response = await fetch('http://localhost:3013/api/issue/store', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`
+          'Content-Type': 'application/json'
         },
-        body: formData
+        body: JSON.stringify(payload)
       });
       
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to submit complaint');
+      console.log('Response status:', response.status);
+      console.log('Response headers:', response.headers);
+      
+      if (response.ok) {
+        const result = await response.text(); // Use text() instead of json() first
+        console.log('Response body:', result);
+        
+        setAlertState({
+          isOpen: true,
+          message: 'Issue submitted successfully!',
+          type: 'success'
+        });
+      } else {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
-      const data = await response.json();
-      
-      // Show success message 
-      setAlertState({
-        isOpen: true,
-        message: `Complaint submitted successfully! Severity: ${data.severity}, Damage Score: ${data.damage_score}`,
-        type: 'success'
-      });
-      setAiResult({ severity: data.severity, damageScore: data.damage_score });
       
       // Reset form
       setFormValues({
-        issue_type: 'Pothole',
-        details: ''
+        title: '',
+        description: '',
+        category: 'pothole',
+        priority: 'medium',
+        audioText: '',
+        reportedBy: '507f1f77bcf86cd799439011'
       });
       setSelectedFile(null);
-      setSelectedLocation(null);
       
     } catch (error) {
       console.error('Error submitting complaint:', error);
@@ -781,11 +831,32 @@ const MapPreviewWithGeolocation = () => {
                   )}
                   
                   <div className="form-group" style={{ marginBottom: '15px' }}>
-                    <label htmlFor="issue_type">Issue Type</label>
+                    <label htmlFor="title">Issue Title</label>
+                    <input 
+                      id="title"
+                      name="title"
+                      type="text"
+                      value={formValues.title}
+                      onChange={handleInputChange}
+                      placeholder="Brief description of the issue"
+                      required
+                      style={{ 
+                        width: '100%', 
+                        padding: '8px', 
+                        marginTop: '5px',
+                        backgroundColor: 'var(--bg-tertiary)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-color)'
+                      }}
+                    />
+                  </div>
+                  
+                  <div className="form-group" style={{ marginBottom: '15px' }}>
+                    <label htmlFor="category">Category</label>
                     <select 
-                      id="issue_type"
-                      name="issue_type"
-                      value={formValues.issue_type}
+                      id="category"
+                      name="category"
+                      value={formValues.category}
                       onChange={handleInputChange}
                       style={{ 
                         width: '100%', 
@@ -796,10 +867,38 @@ const MapPreviewWithGeolocation = () => {
                         border: '1px solid var(--border-color)'
                       }}
                     >
-                      <option value="Pothole">Pothole</option>
-                      <option value="Broken Pavement">Broken Pavement</option>
-                      <option value="Road Damage">Road Damage</option>
-                      <option value="Other">Other</option>
+                      <option value="pothole">Pothole</option>
+                      <option value="streetlight">Street Light</option>
+                      <option value="garbage">Garbage</option>
+                      <option value="waterSupply">Water Supply</option>
+                      <option value="drainage">Drainage</option>
+                      <option value="roadDamage">Road Damage</option>
+                      <option value="publicToilet">Public Toilet</option>
+                      <option value="parkMaintenance">Park Maintenance</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  
+                  <div className="form-group" style={{ marginBottom: '15px' }}>
+                    <label htmlFor="priority">Priority</label>
+                    <select 
+                      id="priority"
+                      name="priority"
+                      value={formValues.priority}
+                      onChange={handleInputChange}
+                      style={{ 
+                        width: '100%', 
+                        padding: '8px', 
+                        marginTop: '5px',
+                        backgroundColor: 'var(--bg-tertiary)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-color)'
+                      }}
+                    >
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="critical">Critical</option>
                     </select>
                   </div>
                   
@@ -819,18 +918,39 @@ const MapPreviewWithGeolocation = () => {
                   </div>
                   
                   <div className="form-group" style={{ marginBottom: '15px' }}>
-                    <label htmlFor="details">Description</label>
+                    <label htmlFor="description">Description</label>
                     <textarea 
-                      id="details"
-                      name="details"
+                      id="description"
+                      name="description"
                       placeholder="Describe the issue in detail..." 
-                      value={formValues.details}
+                      value={formValues.description}
+                      onChange={handleInputChange}
+                      required
+                      style={{ 
+                        width: '100%', 
+                        padding: '8px', 
+                        marginTop: '5px', 
+                        minHeight: '80px',
+                        backgroundColor: 'var(--bg-tertiary)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-color)'
+                      }}
+                    ></textarea>
+                  </div>
+                  
+                  <div className="form-group" style={{ marginBottom: '15px' }}>
+                    <label htmlFor="audioText">Audio Notes (Optional)</label>
+                    <textarea 
+                      id="audioText"
+                      name="audioText"
+                      placeholder="Additional voice notes or comments" 
+                      value={formValues.audioText}
                       onChange={handleInputChange}
                       style={{ 
                         width: '100%', 
                         padding: '8px', 
                         marginTop: '5px', 
-                        minHeight: '100px',
+                        minHeight: '60px',
                         backgroundColor: 'var(--bg-tertiary)',
                         color: 'var(--text-primary)',
                         border: '1px solid var(--border-color)'
