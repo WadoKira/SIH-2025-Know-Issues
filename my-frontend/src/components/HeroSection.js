@@ -16,11 +16,17 @@ const HeroSection = () => {
   };
 
   const handleReportClick = () => {
-    navigate('/report');
+    const reportSection = document.getElementById('report');
+    if (reportSection) {
+      reportSection.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const handleViewIssuesClick = () => {
-    navigate('/issues');
+    const reportSection = document.getElementById('report');
+    if (reportSection) {
+      reportSection.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const handleAdminClick = () => {
@@ -38,7 +44,7 @@ const HeroSection = () => {
             <p>KnowIssues empowers citizens to report potholes and road damage while helping authorities resolve them efficiently using AI technology.</p>
             <div className="cta-buttons">
               <button className="btn-primary btn-large" onClick={handleReportClick}>Report a Pothole</button>
-              <button className="btn-secondary btn-large" onClick={handleViewIssuesClick}>View Local Issues</button>
+              <button className="btn-secondary btn-large" onClick={handleViewIssuesClick}>Report Issue</button>
               {/* <button 
                 className="btn-admin btn-large" 
                 onClick={handleAdminClick}

@@ -244,6 +244,8 @@ const MapPreviewWithGeolocation = () => {
   });
   const [selectedFile, setSelectedFile] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAutoMode, setIsAutoMode] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [alertState, setAlertState] = useState({
     isOpen: false,
     message: '',
@@ -361,11 +363,107 @@ const MapPreviewWithGeolocation = () => {
     }));
   }, []);
   
-  const handleFileChange = useCallback((e) => {
+  const handleFileChange = useCallback(async (e) => {
     if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
+      const file = e.target.files[0];
+      setSelectedFile(file);
+      
+      if (isAutoMode) {
+        await analyzeImageWithGemini(file);
+      }
     }
-  }, []);
+  }, [isAutoMode]);
+  
+  const analyzeImageWithGemini = async (file) => {
+    setIsAnalyzing(true);
+    try {
+      const base64 = await convertImageToBase64(file);
+      const base64Data = base64.split(',')[1];
+      
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-goog-api-key': 'AIzaSyDB8AhMJd6xF9VVURQ_UWVTYJ_gkhUjkAY'
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: "You are an assistant for civic issue reporting. Analyze the provided image and return ONLY a JSON object with the following format:\n{\n  \"issue_type\": \"choose one: pothole, streetlight, garbage, waterSupply, drainage, roadDamage, publicToilet, parkMaintenance, other\",\n  \"severity\": \"choose one: low, medium, high, critical\",\n  \"title\": \"brief title for the issue\",\n  \"description\": \"short description suitable for government reporting (objective and formal tone)\"\n}"
+            }, {
+              inline_data: {
+                mime_type: file.type,
+                data: base64Data
+              }
+            }]
+          }]
+        })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        const content = result.candidates[0].content.parts[0].text;
+        const jsonMatch = content.match(/\{[^}]+\}/s);
+        
+        if (jsonMatch) {
+          const analysisResult = JSON.parse(jsonMatch[0]);
+          
+          // Auto-submit in automatic mode
+          const compressedImage = await convertImageToBinary(file);
+          const payload = {
+            title: analysisResult.title || 'Auto-detected issue',
+            description: analysisResult.description || 'Issue detected via AI analysis',
+            category: analysisResult.issue_type || 'pothole',
+            priority: analysisResult.severity || 'medium',
+            latitude: selectedLocation.lat,
+            longitude: selectedLocation.lng,
+            address: `${selectedLocation.lat.toFixed(4)}, ${selectedLocation.lng.toFixed(4)}`,
+            audioText: '',
+            reportedBy: '507f1f77bcf86cd799439011',
+            imageBinary: compressedImage,
+            imageFileName: file.name
+          };
+          
+          const submitResponse = await fetch('http://localhost:3013/api/issue/store', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          
+          if (submitResponse.ok) {
+            setAlertState({
+              isOpen: true,
+              message: 'Issue submitted successfully via AI analysis!',
+              type: 'success'
+            });
+            setSelectedFile(null);
+          } else {
+            throw new Error('Failed to submit issue');
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error analyzing image:', error);
+      setAlertState({
+        isOpen: true,
+        message: 'Error analyzing image. Please try again.',
+        type: 'error'
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+  
+  const convertImageToBase64 = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  };
   
   const handleCloseAlert = () => {
     setAlertState({
@@ -808,7 +906,109 @@ const MapPreviewWithGeolocation = () => {
               <h3>{activeTab === 'citizen' ? 'Report an Issue' : 'Issue Progress Tracker'}</h3>
               
               {activeTab === 'citizen' ? (
-                <form className="citizen-controls" onSubmit={handleSubmit}>
+                <div className="citizen-controls">
+                  <div className="mode-toggle" style={{ marginBottom: '15px', textAlign: 'center' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+                      <span style={{ color: isAutoMode ? 'var(--text-secondary)' : 'var(--text-primary)' }}>Manual</span>
+                      <div className="toggle-switch" style={{ position: 'relative', width: '50px', height: '24px' }}>
+                        <input 
+                          type="checkbox" 
+                          checked={isAutoMode}
+                          onChange={(e) => setIsAutoMode(e.target.checked)}
+                          style={{ opacity: 0, width: 0, height: 0 }}
+                        />
+                        <span className="toggle-slider" style={{
+                          position: 'absolute',
+                          cursor: 'pointer',
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          backgroundColor: isAutoMode ? 'var(--primary)' : '#ccc',
+                          transition: '.4s',
+                          borderRadius: '34px'
+                        }}>
+                          <span style={{
+                            position: 'absolute',
+                            content: '',
+                            height: '16px',
+                            width: '16px',
+                            left: isAutoMode ? '26px' : '4px',
+                            bottom: '4px',
+                            backgroundColor: 'white',
+                            transition: '.4s',
+                            borderRadius: '50%'
+                          }}></span>
+                        </span>
+                      </div>
+                      <span style={{ color: isAutoMode ? 'var(--text-primary)' : 'var(--text-secondary)' }}>Automatic</span>
+                    </label>
+                  </div>
+                  
+                  {isAutoMode ? (
+                    <div className="auto-mode">
+                      <GeoLocationButton onLocationDetected={handleLocationDetected} />
+                      
+                      {selectedLocation && (
+                        <div className="location-info" style={{ 
+                          margin: '15px 0', 
+                          padding: '10px', 
+                          backgroundColor: 'var(--bg-secondary)', 
+                          borderRadius: '5px',
+                          color: 'var(--text-primary)'
+                        }}>
+                          <p><strong>Selected Location:</strong></p>
+                          <p>Lat: {selectedLocation.lat.toFixed(5)}</p>
+                          <p>Lng: {selectedLocation.lng.toFixed(5)}</p>
+                        </div>
+                      )}
+                      
+                      <div className="form-group" style={{ marginBottom: '15px' }}>
+                        <label htmlFor="auto-image">Upload Photo for AI Analysis</label>
+                        <input 
+                          id="auto-image"
+                          type="file" 
+                          accept="image/*" 
+                          onChange={handleFileChange}
+                          style={{ 
+                            width: '100%', 
+                            marginTop: '5px',
+                            color: 'var(--text-primary)'
+                          }} 
+                        />
+                        {isAnalyzing && (
+                          <div style={{ 
+                            marginTop: '10px', 
+                            padding: '10px',
+                            backgroundColor: 'var(--bg-secondary)',
+                            borderRadius: '5px',
+                            textAlign: 'center',
+                            color: 'var(--primary)'
+                          }}>
+                            🔍 Analyzing image and submitting report...
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div style={{ 
+                        marginTop: '20px',
+                        padding: '15px',
+                        backgroundColor: 'var(--bg-secondary)',
+                        borderRadius: '5px',
+                        fontSize: '0.9em',
+                        color: 'var(--text-secondary)'
+                      }}>
+                        <p><strong>How it works:</strong></p>
+                        <ul style={{ margin: '5px 0', paddingLeft: '20px' }}>
+                          <li>Select location on map</li>
+                          <li>Upload image of the issue</li>
+                          <li>AI analyzes and submits automatically</li>
+                        </ul>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmit}>
+                  
                   <GeoLocationButton onLocationDetected={handleLocationDetected} />
                   
                   {selectedLocation && (
@@ -840,13 +1040,15 @@ const MapPreviewWithGeolocation = () => {
                       onChange={handleInputChange}
                       placeholder="Brief description of the issue"
                       required
+                      disabled={isAutoMode}
                       style={{ 
                         width: '100%', 
                         padding: '8px', 
                         marginTop: '5px',
-                        backgroundColor: 'var(--bg-tertiary)',
+                        backgroundColor: isAutoMode ? 'var(--bg-secondary)' : 'var(--bg-tertiary)',
                         color: 'var(--text-primary)',
-                        border: '1px solid var(--border-color)'
+                        border: '1px solid var(--border-color)',
+                        opacity: isAutoMode ? 0.7 : 1
                       }}
                     />
                   </div>
@@ -858,13 +1060,15 @@ const MapPreviewWithGeolocation = () => {
                       name="category"
                       value={formValues.category}
                       onChange={handleInputChange}
+                      disabled={isAutoMode}
                       style={{ 
                         width: '100%', 
                         padding: '8px', 
                         marginTop: '5px',
-                        backgroundColor: 'var(--bg-tertiary)',
+                        backgroundColor: isAutoMode ? 'var(--bg-secondary)' : 'var(--bg-tertiary)',
                         color: 'var(--text-primary)',
-                        border: '1px solid var(--border-color)'
+                        border: '1px solid var(--border-color)',
+                        opacity: isAutoMode ? 0.7 : 1
                       }}
                     >
                       <option value="pothole">Pothole</option>
@@ -886,13 +1090,15 @@ const MapPreviewWithGeolocation = () => {
                       name="priority"
                       value={formValues.priority}
                       onChange={handleInputChange}
+                      disabled={isAutoMode}
                       style={{ 
                         width: '100%', 
                         padding: '8px', 
                         marginTop: '5px',
-                        backgroundColor: 'var(--bg-tertiary)',
+                        backgroundColor: isAutoMode ? 'var(--bg-secondary)' : 'var(--bg-tertiary)',
                         color: 'var(--text-primary)',
-                        border: '1px solid var(--border-color)'
+                        border: '1px solid var(--border-color)',
+                        opacity: isAutoMode ? 0.7 : 1
                       }}
                     >
                       <option value="low">Low</option>
@@ -903,9 +1109,9 @@ const MapPreviewWithGeolocation = () => {
                   </div>
                   
                   <div className="form-group" style={{ marginBottom: '15px' }}>
-                    <label htmlFor="image">Upload Photo</label>
+                    <label htmlFor="image">Upload Photo {isAutoMode && '(Auto-analysis enabled)'}</label>
                     <input 
-                      id="iamge"
+                      id="image"
                       type="file" 
                       accept="image/*" 
                       onChange={handleFileChange}
@@ -914,7 +1120,12 @@ const MapPreviewWithGeolocation = () => {
                         marginTop: '5px',
                         color: 'var(--text-primary)'
                       }} 
-                    />  
+                    />
+                    {isAnalyzing && (
+                      <div style={{ marginTop: '5px', color: 'var(--primary)', fontSize: '0.9em' }}>
+                        🔍 Analyzing image...
+                      </div>
+                    )}
                   </div>
                   
                   <div className="form-group" style={{ marginBottom: '15px' }}>
@@ -926,14 +1137,16 @@ const MapPreviewWithGeolocation = () => {
                       value={formValues.description}
                       onChange={handleInputChange}
                       required
+                      disabled={isAutoMode}
                       style={{ 
                         width: '100%', 
                         padding: '8px', 
                         marginTop: '5px', 
                         minHeight: '80px',
-                        backgroundColor: 'var(--bg-tertiary)',
+                        backgroundColor: isAutoMode ? 'var(--bg-secondary)' : 'var(--bg-tertiary)',
                         color: 'var(--text-primary)',
-                        border: '1px solid var(--border-color)'
+                        border: '1px solid var(--border-color)',
+                        opacity: isAutoMode ? 0.7 : 1
                       }}
                     ></textarea>
                   </div>
@@ -988,7 +1201,9 @@ const MapPreviewWithGeolocation = () => {
                     )}
                     {isSubmitting ? 'Submitting...' : 'Submit Report'}
                   </button>
-                </form>
+                    </form>
+                  )}
+                </div>
               )
               : (
                 <div className="progress-tracker-controls">
@@ -1111,6 +1326,57 @@ const MapPreviewWithGeolocation = () => {
           </ul>
         </div>
       </div>
+      
+      {/* Alert Dialog */}
+      {alertState.isOpen && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 1000
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            padding: '20px',
+            borderRadius: '8px',
+            maxWidth: '400px',
+            textAlign: 'center',
+            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
+          }}>
+            <div style={{
+              fontSize: '2rem',
+              marginBottom: '10px'
+            }}>
+              {alertState.type === 'success' ? '✅' : '❌'}
+            </div>
+            <p style={{
+              margin: '0 0 20px 0',
+              color: '#333'
+            }}>
+              {alertState.message}
+            </p>
+            <button
+              onClick={handleCloseAlert}
+              style={{
+                backgroundColor: alertState.type === 'success' ? '#4CAF50' : '#f44336',
+                color: 'white',
+                border: 'none',
+                padding: '10px 20px',
+                borderRadius: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
       
       {/* Add CSS for the spinner animation */}
       <style jsx>{`
