@@ -30,7 +30,7 @@ const Footer = () => {
         <div className="footer-content">
           <div className="footer-brand">
             <div className="logo">
-              <img src="logo.png" alt="FixMyStreet Logo" />
+              <img src="logo.png" alt="KnowIssues Logo" />
             </div>
             <p>Empowering citizens and authorities to create safer roads together</p>
             <div className="social-links">
@@ -84,7 +84,7 @@ const Footer = () => {
         </div>
         
         <div className="footer-bottom">
-          <p>&copy; {new Date().getFullYear()} FixMyStreet. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} KnowIssues. All rights reserved.</p>
           <div className="legal-links">
             <a href="#">Privacy Policy</a>
             <a href="#">Terms of Service</a>

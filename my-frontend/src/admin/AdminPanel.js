@@ -36,7 +36,7 @@ const AdminPanel = () => {
     <div className="admin-panel">
       <div className="admin-sidebar">
         <div className="admin-logo">
-          <h2>FixMyStreet</h2>
+          <h2>KnowIssues</h2>
           <p>Admin Panel</p>
         </div>
         <nav className="admin-nav">

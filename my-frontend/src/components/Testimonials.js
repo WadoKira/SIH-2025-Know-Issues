@@ -48,7 +48,7 @@ const Testimonials = () => {
       id: 3,
       name: "Amit Patel",
       role: "Local Business Owner",
-      testimonial: "The poor road conditions were driving customers away from my shop. After using FixMyStreet to report multiple issues in our commercial district, repairs were made quickly and foot traffic has increased significantly.",
+      testimonial: "The poor road conditions were driving customers away from my shop. After using KnowIssues to report multiple issues in our commercial district, repairs were made quickly and foot traffic has increased significantly.",
       image: "/api/placeholder/80/80"
     }
   ];

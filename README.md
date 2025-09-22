@@ -1,6 +1,6 @@
-# 🚧 FixMyStreet
+# 🚧 KnowIssues
 
-**FixMyStreet** is a civic tech platform that empowers citizens to report road issues such as potholes and damaged pavements. Built with **React**, **Laravel**, and **OpenCV**, the platform offers real-time issue reporting, AI-powered damage detection, and transparent complaint tracking — all designed to promote accountability and improve road safety across urban India.
+**KnowIssues** is a civic tech platform that empowers citizens to report road issues such as potholes and damaged pavements. Built with **React**, **Laravel**, and **OpenCV**, the platform offers real-time issue reporting, AI-powered damage detection, and transparent complaint tracking — all designed to promote accountability and improve road safety across urban India.
 
 ---
 
@@ -45,14 +45,14 @@ Here’s a preview of FixMyStreet in action:
 
 India suffers thousands of casualties annually due to poor road conditions. Citizens lack an efficient way to report these problems, and authorities face difficulty prioritizing repairs due to inconsistent data.
 
-**FixMyStreet bridges this civic gap by providing:**
+**KnowIssues bridges this civic gap by providing:**
 
 - 🗺️ A user-friendly platform for reporting road damage with geotagged images
 - 🧠 AI-powered pothole detection and severity analysis using OpenCV
 - 📊 A real-time dashboard for municipal authorities to manage complaints and resolutions
 - 📬 Transparent status updates for complainants
 
-> *FixMyStreet is not just a reporting tool — it’s a step toward smarter, safer, and more accountable cities.*
+> *KnowIssues is not just a reporting tool — it’s a step toward smarter, safer, and more accountable cities.*
 
 ---
 
@@ -113,8 +113,8 @@ Ensure the following are installed:
 ### 📦 Frontend Setup
 
 ```bash
-git clone https://github.com/Swapnil220705/FixMyStreet.git
-cd FixMyStreet/frontend
+git clone https://github.com/Swapnil220705/KnowIssues.git
+cd KnowIssues/frontend
 npm install
 npm start
 ```

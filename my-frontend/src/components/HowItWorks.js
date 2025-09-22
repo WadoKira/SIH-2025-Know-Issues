@@ -9,7 +9,7 @@ import React from 'react';
  * HowItWorks Component
  * ---------------------------------------------------------------------
  * This functional component represents a section that explains how
- * the FixMyStreet platform operates through a series of steps. It 
+ * the KnowIssues platform operates through a series of steps. It 
  * includes:
  *   - A process flow displaying each step with an icon, title, and description.
  *   - A demo section that provides a video demonstration and a call-to-action.
@@ -75,7 +75,7 @@ const HowItWorks = () => {
     <section id="how-it-works" className="how-it-works-section">
       <div className="container">
         <div className="section-header">
-          <h2>How FixMyStreet Works</h2>
+          <h2>How KnowIssues Works</h2>
           <p>A seamless process from reporting to resolution</p>
         </div>
         
@@ -101,7 +101,7 @@ const HowItWorks = () => {
             <button className="btn-secondary">Watch Demo</button>
           </div>
           <div className="demo-video">
-            <img src="/api/placeholder/500/280" alt="FixMyStreet Demo" />
+            <img src="/api/placeholder/500/280" alt="KnowIssues Demo" />
             <div className="play-button">▶️</div>
           </div>
         </div>

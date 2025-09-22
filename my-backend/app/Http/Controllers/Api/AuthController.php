@@ -63,7 +63,6 @@ public function register(Request $request)
             ]);
         }
 
-        // Create a new token for the user
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return response()->json([

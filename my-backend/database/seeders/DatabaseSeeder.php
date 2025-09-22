@@ -19,5 +19,15 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+        
+        // Create admin user for testing
+        User::create([
+            'name' => 'Admin User',
+            'email' => 'admin@fixmystreet.gov',
+            'password' => bcrypt('admin123'),
+            'is_admin' => true,
+            'employee_id' => 'EMP001',
+            'department_code' => 'PWD001',
+        ]);
     }
 }

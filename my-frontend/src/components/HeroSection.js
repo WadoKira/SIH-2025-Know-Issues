@@ -35,7 +35,7 @@ const HeroSection = () => {
         <div className="hero-content">
           <div className="hero-text">
             <h1>Report Road Issues, <br />Improve Your Community</h1>
-            <p>FixMyStreet empowers citizens to report potholes and road damage while helping authorities resolve them efficiently using AI technology.</p>
+            <p>KnowIssues empowers citizens to report potholes and road damage while helping authorities resolve them efficiently using AI technology.</p>
             <div className="cta-buttons">
               <button className="btn-primary btn-large" onClick={handleReportClick}>Report a Pothole</button>
               <button className="btn-secondary btn-large" onClick={handleViewIssuesClick}>View Local Issues</button>

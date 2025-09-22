@@ -35,7 +35,7 @@ const ResponsiveNavbar = () => {
   return (
     <nav className="navbar responsive-navbar">
       <div className="logo">
-        <img src="logo.png" alt="FixMyStreet Logo" />
+        <img src="logo.png" alt="KnowIssues Logo" />
       </div>
       
       <button 

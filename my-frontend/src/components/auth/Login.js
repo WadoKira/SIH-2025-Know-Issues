@@ -22,12 +22,12 @@ export default function LoginPage() {
     password: '',
   });
 
-  // Form state for admin login
+  // Form state for admin login (hardcoded for testing)
   const [adminForm, setAdminForm] = useState({
-    email: '',
-    password: '',
-    employeeId: '',
-    departmentCode: '',
+    email: 'admin@fixmystreet.gov',
+    password: 'admin123',
+    employeeId: 'EMP001',
+    departmentCode: 'PWD001',
   });
 
   // Handle form changes
